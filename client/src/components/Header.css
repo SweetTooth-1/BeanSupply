@@ -37,4 +37,6 @@
     color: #fff;
     cursor: pointer;
     font-size: 14px;
+    display: inline-block;
+    text-decoration: none;
 }

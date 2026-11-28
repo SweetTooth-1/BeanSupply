@@ -34,7 +34,7 @@ function ProductCatalogue() {
 useEffect(() => {
     async function fetchPrices() {
         try {
-            const response = await fetch("/api/pricing/2");
+            const response = await fetch("/api/pricing/1");
 
             if (!response.ok) {
                 throw new Error("Failed to fetch prices");

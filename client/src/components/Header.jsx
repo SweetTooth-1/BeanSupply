@@ -1,6 +1,14 @@
 import "./Header.css";
+import { useCart } from "../context/CartContext";
+import { Link } from "react-router-dom";
 
 function Header() {
+    const { cartItems } = useCart();
+
+const cartCount = cartItems.reduce(
+    (total, item) => total + item.quantity,
+    0
+);
     return (
         <header className="site-header">
             <div className="brand">
@@ -8,15 +16,14 @@ function Header() {
             </div>
 
             <nav className="navigation">
-                <a href="#home">Home</a>
-                <a href="#catalogue">Our Coffee</a>
-                <a href="#orders">My Orders</a>
+    <Link to="/">Home</Link>
+    <Link to="/#catalogue">Our Coffee</Link>
             </nav>
 
             <div className="header-actions">
-                <button className="cart-button">
-                    Cart (0)
-                </button>
+                <Link to="/cart" className="cart-button">
+                    Cart ({cartCount})
+                </Link>
             </div>
         </header>
     );

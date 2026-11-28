@@ -1,6 +1,20 @@
 import "./Home.css";
 import ProductCatalogue from "../components/ProductCatalogue";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+
 function Home() {
+    const location = useLocation();
+
+useEffect(() => {
+    if (location.hash === "#catalogue") {
+        document.getElementById("catalogue")?.scrollIntoView({
+            behavior: "smooth"
+        });
+    }
+}, 
+        [location.hash]);
+        
     return (
         <main>
             <section className="hero" id="home">

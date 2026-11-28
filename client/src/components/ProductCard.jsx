@@ -1,14 +1,14 @@
 import "./ProductCard.css";
-const productImages = {
-    "Espresso Blend": "/images/espresso-blend.jpg",
-    "Arabica Beans": "/images/arabica-beans.jpg",
-    "Decaf": "/images/decaf.jpg",
-    "Instant Coffee": "/images/instant-coffee.jpg"
-};
+import { Link } from "react-router-dom";
+
+import { productImages } from "../data/productImages";
 
 function ProductCard({ product, price }) {
     return (
-        <article className="product-card">
+        <Link
+    to={`/products/${product.id}`}
+    className="product-card">
+        
             <img
     className="product-image"
     src={productImages[product.name]}
@@ -28,7 +28,7 @@ function ProductCard({ product, price }) {
         : "Price unavailable"}
             </p>
 
-        </article>
+        </Link>
     );
 }
 
