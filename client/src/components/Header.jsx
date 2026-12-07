@@ -21,10 +21,14 @@ const cartCount = cartItems.reduce(
             </nav>
 
             <div className="header-actions">
-                <Link to="/cart" className="cart-button">
-                    Cart ({cartCount})
-                </Link>
-            </div>
+    <Link to="/orders" className="my-orders-button">
+        My Orders
+    </Link>
+
+    <Link to="/cart" className="cart-button">
+        Cart ({cartCount})
+    </Link>
+</div>
         </header>
     );
 }

@@ -40,3 +40,66 @@
     display: inline-block;
     text-decoration: none;
 }
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.my-orders-button {
+    display: inline-block;
+    padding: 10px 20px;
+    border: 1px solid #3b2418;
+    border-radius: 6px;
+    background: transparent;
+    color: #3b2418;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s, color 0.2s;
+}
+
+.my-orders-button:hover {
+    background-color: #3b2418;
+    color: #fff;
+}
+
+.cart-button:hover {
+    background-color: #594334;
+}
+
+.my-orders-button:focus-visible,
+.cart-button:focus-visible {
+    outline: 2px solid #b87942;
+    outline-offset: 3px;
+}
+
+@media (max-width: 650px) {
+    .site-header {
+        flex-wrap: wrap;
+        gap: 16px;
+        padding: 16px 5%;
+    }
+
+    .brand {
+        font-size: 23px;
+    }
+
+    .header-actions {
+        margin-left: auto;
+        gap: 8px;
+    }
+
+    .cart-button,
+    .my-orders-button {
+        padding: 9px 12px;
+        font-size: 13px;
+    }
+
+    .navigation {
+        order: 3;
+        width: 100%;
+        gap: 22px;
+    }
+}

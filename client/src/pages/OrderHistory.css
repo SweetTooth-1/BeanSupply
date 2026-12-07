@@ -1,0 +1,218 @@
+.order-history-page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 56px 6%;
+}
+
+.order-history-page h1 {
+    margin: 0 0 10px;
+    color: #3b2418;
+    font-size: 2rem;
+}
+
+.order-history-page > p {
+    margin: 0 0 32px;
+    color: #78685d;
+}
+
+.order-list {
+    display: grid;
+    gap: 16px;
+}
+
+.order-card {
+    background: #fff;
+    border: 1px solid #eadfd4;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.order-card-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 24px;
+    padding: 22px 24px;
+}
+
+.order-details {
+    margin: 0 24px;
+    padding: 18px 0 22px;
+    border-top: 1px solid #eadfd4;
+}
+
+.order-item-list {
+    display: grid;
+    gap: 16px;
+}
+
+.order-item-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
+
+.order-item-row p {
+    margin: 5px 0 0;
+    color: #87776c;
+    font-size: 0.88rem;
+}
+
+.order-item-row strong {
+    color: #3b2418;
+}
+
+.order-details-button {
+    padding: 9px 14px;
+    border: 1px solid #75452d;
+    border-radius: 6px;
+    background: #fff;
+    color: #75452d;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, color 0.2s;
+}
+
+.order-details-button:hover {
+    background: #75452d;
+    color: #fff;
+}
+
+.order-details-button:focus-visible {
+    outline: 2px solid #75452d;
+    outline-offset: 3px;
+}
+
+.order-card h2 {
+    margin: 0 0 7px;
+    color: #3b2418;
+    font-size: 1.1rem;
+}
+
+.order-card p {
+    margin: 0;
+    color: #87776c;
+    font-size: 0.9rem;
+}
+
+.order-card strong {
+    color: #3b2418;
+    font-size: 1.05rem;
+    white-space: nowrap;
+}
+
+.order-status {
+    padding: 7px 13px;
+    border-radius: 20px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.order-status.pending {
+    background: #fff2d8;
+    color: #94651b;
+}
+
+.order-status.confirmed {
+    background: #e4f3e8;
+    color: #317448;
+}
+
+.order-status.cancelled {
+    background: #fbe7e5;
+    color: #a33e35;
+}
+
+/* Empty order history */
+
+.order-history-page > section:not(.order-list) {
+    padding: 36px;
+    background: #fff;
+    border: 1px solid #eadfd4;
+    border-radius: 10px;
+    text-align: center;
+}
+
+.order-history-page > section:not(.order-list) h2 {
+    margin-top: 0;
+}
+
+.order-history-page > section:not(.order-list) a {
+    display: inline-block;
+    margin-top: 12px;
+    color: #75452d;
+    font-weight: 600;
+}
+
+/* Mobile layout */
+
+@media (max-width: 650px) {
+    .order-history-page {
+        padding: 36px 5%;
+    }
+
+    .order-card-summary {
+        grid-template-columns: 1fr auto;
+        gap: 16px;
+        padding: 18px;
+    }
+
+    .order-card-summary > div:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .order-details {
+        margin: 0 18px;
+    }
+
+    .order-details-button {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+}
+.order-overview {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin: 32px 0;
+}
+
+.overview-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 22px 24px;
+    background: #fff;
+    border: 1px solid #eadfd4;
+    border-radius: 10px;
+}
+
+.overview-card span {
+    color: #87776c;
+    font-size: 0.9rem;
+}
+
+.overview-card strong {
+    color: #3b2418;
+    font-size: 1.8rem;
+    font-weight: 700;
+}
+
+@media (max-width: 650px) {
+    .order-overview {
+        grid-template-columns: 1fr;
+        gap: 12px;
+        margin: 24px 0;
+    }
+
+    .overview-card {
+        padding: 16px 18px;
+    }
+
+    .overview-card strong {
+        font-size: 1.5rem;
+    }
+}
