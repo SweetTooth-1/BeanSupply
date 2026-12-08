@@ -1,5 +1,5 @@
 #catalogue {
-    padding: 80px 8%;
+    padding: 28px 8% 80px;
 }
 
 #catalogue h2 {
@@ -12,4 +12,19 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 24px;
+}
+@media (max-width: 650px) {
+    #catalogue {
+        padding: 36px 5% 56px;
+    }
+
+    #catalogue h2 {
+        font-size: 30px;
+        margin-bottom: 24px;
+    }
+
+    .product-grid {
+        grid-template-columns: 1fr;
+        gap: 18px;
+    }
 }
