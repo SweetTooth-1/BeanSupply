@@ -1,22 +1,36 @@
 import { Fragment, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import "./AdminDashboard.css";
 
 function AdminDashboard() {
+    const { csrfToken } = useAuth();
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [expandedOrderId, setExpandedOrderId] = useState(null);
-const [orderItems, setOrderItems] = useState({});
-const [itemsLoading, setItemsLoading] = useState({});
-const [actionLoading, setActionLoading] = useState(null);
-const [actionError, setActionError] = useState({});
-const [actionSuccess, setActionSuccess] = useState({});
+    const [orderItems, setOrderItems] = useState({});
+    const [itemsLoading, setItemsLoading] = useState({});
+    const [actionLoading, setActionLoading] = useState(null);
+    const [actionError, setActionError] = useState({});
+    const [actionSuccess, setActionSuccess] = useState({});
+    const [inventory, setInventory] = useState([]);
+    const [inventoryLoading, setInventoryLoading] = useState(true);
+    const [inventoryError, setInventoryError] = useState("");
+
+    const [stockInputs, setStockInputs] = useState({});
+    const [reorderInputs, setReorderInputs] = useState({});
+    const [inventoryActionLoading, setInventoryActionLoading] = useState(null);
+    const [inventoryActionError, setInventoryActionError] = useState({});
+    const [inventoryActionSuccess, setInventoryActionSuccess] = useState({});
+
 
     useEffect(() => {
         const fetchOrders = async () => {
             try {
-                const response = await fetch("/api/orders");
+                const response = await fetch("/api/orders", {
+    credentials: "include"
+});
 
                 if (!response.ok) {
                     throw new Error("Could not load orders.");
@@ -34,6 +48,29 @@ const [actionSuccess, setActionSuccess] = useState({});
         fetchOrders();
     }, []);
 
+    useEffect(() => {
+    const fetchInventory = async () => {
+        try {
+            const response = await fetch("/api/inventory", {
+    credentials: "include"
+});
+
+            if (!response.ok) {
+                throw new Error("Could not load inventory.");
+            }
+
+            const data = await response.json();
+            setInventory(data);
+        } catch (err) {
+            setInventoryError(err.message);
+        } finally {
+            setInventoryLoading(false);
+        }
+    };
+
+    fetchInventory();
+}, []);
+
     const pendingOrders = orders.filter(
         (order) => order.status === "Pending"
     ).length;
@@ -41,6 +78,26 @@ const [actionSuccess, setActionSuccess] = useState({});
     const confirmedOrders = orders.filter(
         (order) => order.status === "Confirmed"
     ).length;
+
+    const lowStockItems = inventory.filter(
+    (item) =>
+        Number(item.quantity_available) > 0 &&
+        Number(item.quantity_available) <= Number(item.reorder_level)
+);
+
+const outOfStockItems = inventory.filter(
+    (item) => Number(item.quantity_available) <= 0
+);
+
+const healthyStockItems = inventory.filter(
+    (item) =>
+        Number(item.quantity_available) > Number(item.reorder_level)
+);
+
+const totalStockUnits = inventory.reduce(
+    (total, item) => total + Number(item.quantity_available),
+    0
+);
 
     const formatDate = (date) =>
         new Date(date).toLocaleDateString("en-IN", {
@@ -73,7 +130,9 @@ const [actionSuccess, setActionSuccess] = useState({});
 }));
 
     try {
-        const response = await fetch(`/api/order_items/${orderId}`);
+        const response = await fetch(`/api/order_items/${orderId}`, {
+    credentials: "include"
+});
 
         if (!response.ok) {
             throw new Error("Could not load order details.");
@@ -112,9 +171,15 @@ const handleConfirmOrder = async (orderId) => {
 
     try {
         const response = await fetch(
-            `/api/orders/${orderId}/confirm`,
-            { method: "PATCH" }
-        );
+    `/api/orders/${orderId}/confirm`,
+    {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+            "X-CSRF-Token": csrfToken
+        }
+    }
+);
 
         const data = await response.json();
 
@@ -131,6 +196,16 @@ const handleConfirmOrder = async (orderId) => {
                     : order
             )
         );
+        try {
+    const inventoryResponse = await fetch("/api/inventory");
+
+    if (inventoryResponse.ok) {
+        const updatedInventory = await inventoryResponse.json();
+        setInventory(updatedInventory);
+    }
+} catch (err) {
+    console.error("Could not refresh inventory:", err);
+}
 
         setActionSuccess((prev) => ({
             ...prev,
@@ -146,7 +221,161 @@ const handleConfirmOrder = async (orderId) => {
         setActionLoading(null);
     }
 };
+const handleReceiveStock = async (productId) => {
+    const quantity = Number(stockInputs[productId]);
 
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+        setInventoryActionError((prev) => ({
+            ...prev,
+            [productId]: "Enter a quantity greater than zero."
+        }));
+        return;
+    }
+    
+
+    const actionKey = `receive-${productId}`;
+    setInventoryActionLoading(actionKey);
+
+    setInventoryActionError((prev) => ({
+        ...prev,
+        [productId]: ""
+    }));
+
+    setInventoryActionSuccess((prev) => ({
+        ...prev,
+        [productId]: ""
+    }));
+
+    try {
+        const response = await fetch(
+            `/api/inventory/${productId}/receive`,
+            {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken
+    },
+    body: JSON.stringify({ quantity })
+}
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Could not receive stock.");
+        }
+
+        setInventory((prev) =>
+            prev.map((item) =>
+                item.product_id === productId
+                    ? data.inventory
+                    : item
+            )
+        );
+
+        setStockInputs((prev) => ({
+            ...prev,
+            [productId]: ""
+        }));
+
+        setInventoryActionSuccess((prev) => ({
+            ...prev,
+            [productId]: data.message
+        }));
+
+    } catch (err) {
+        setInventoryActionError((prev) => ({
+            ...prev,
+            [productId]: err.message
+        }));
+    } finally {
+        setInventoryActionLoading(null);
+    }
+};
+const handleUpdateReorderLevel = async (productId) => {
+    const currentItem = inventory.find(
+        (item) => item.product_id === productId
+    );
+
+    const rawValue =
+        reorderInputs[productId] ?? currentItem?.reorder_level;
+
+    const reorderLevel = Number(rawValue);
+
+    if (
+        rawValue === "" ||
+        !Number.isFinite(reorderLevel) ||
+        reorderLevel < 0
+    ) {
+        setInventoryActionError((prev) => ({
+            ...prev,
+            [productId]: "Enter a valid reorder level."
+        }));
+        return;
+    }
+
+    setInventoryActionLoading(`reorder-${productId}`);
+
+    setInventoryActionError((prev) => ({
+        ...prev,
+        [productId]: ""
+    }));
+
+    setInventoryActionSuccess((prev) => ({
+        ...prev,
+        [productId]: ""
+    }));
+
+    try {
+        const response = await fetch(
+            `/api/inventory/${productId}/reorder-level`,
+           {
+    method: "PATCH",
+    credentials: "include",
+    headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfToken
+    },
+    body: JSON.stringify({ reorderLevel })
+}
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(
+                data.message || "Could not update reorder level."
+            );
+        }
+
+        setInventory((prev) =>
+            prev.map((item) =>
+                item.product_id === productId
+                    ? data.inventory
+                    : item
+            )
+        );
+
+        setReorderInputs((prev) => ({
+            ...prev,
+            [productId]: String(data.inventory.reorder_level)
+        }));
+
+        setInventoryActionSuccess((prev) => ({
+            ...prev,
+            [productId]: data.message
+        }));
+
+    } catch (err) {
+        setInventoryActionError((prev) => ({
+            ...prev,
+            [productId]: err.message
+        }));
+    } finally {
+        setInventoryActionLoading(null);
+    }
+};
     return (
         <main className="admin-shell">
 
@@ -164,6 +393,9 @@ const handleConfirmOrder = async (orderId) => {
                     <a href="#orders">
                         Orders
                     </a>
+                    <a href="#inventory">
+    Inventory
+</a>
 
                     <Link to="/">
                         View Storefront
@@ -209,6 +441,193 @@ const handleConfirmOrder = async (orderId) => {
                         </section>
                     )}
 
+<section className="admin-inventory" id="inventory">
+    <div className="admin-section-heading">
+        <div>
+            <h2>Inventory Overview</h2>
+            <p>Monitor available stock and replenishment levels.</p>
+        </div>
+
+        <span>{inventory.length} products</span>
+    </div>
+
+    {inventoryLoading && <p>Loading inventory...</p>}
+
+    {inventoryError && (
+        <p className="inventory-error">{inventoryError}</p>
+    )}
+
+    {!inventoryLoading && !inventoryError && (
+        <>
+            <div className="inventory-summary-cards">
+                <article>
+                    <span>Total Available Stock</span>
+                    <strong>
+                        {totalStockUnits.toLocaleString("en-IN")} kg
+                    </strong>
+                </article>
+
+                <article>
+                    <span>Healthy Products</span>
+                    <strong>{healthyStockItems.length}</strong>
+                </article>
+
+                <article>
+                    <span>Low Stock</span>
+                    <strong>{lowStockItems.length}</strong>
+                </article>
+
+                <article>
+                    <span>Out of Stock</span>
+                    <strong>{outOfStockItems.length}</strong>
+                </article>
+            </div>
+
+            {(lowStockItems.length > 0 || outOfStockItems.length > 0) && (
+                <div className="inventory-alert">
+                    <strong>Inventory requires attention</strong>
+                    <p>
+                        {[
+                            ...lowStockItems,
+                            ...outOfStockItems
+                        ].map((item) => item.product_name).join(", ")}
+                    </p>
+                </div>
+            )}
+
+            <div className="admin-table-wrapper">
+                <table className="admin-orders-table admin-inventory-table">
+    <thead>
+        <tr>
+            <th>Product</th>
+            <th>Available Stock</th>
+            <th>Reorder Level</th>
+            <th>Status</th>
+            <th>Stock Management</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        {inventory.map((item) => {
+            const quantity = Number(item.quantity_available);
+            const reorderLevel = Number(item.reorder_level);
+
+            const status = quantity <= 0
+                ? "Out of Stock"
+                : quantity <= reorderLevel
+                    ? "Low Stock"
+                    : "In Stock";
+
+            const statusClass = status.toLowerCase().replaceAll(" ", "-");
+
+            const receiving =
+                inventoryActionLoading === `receive-${item.product_id}`;
+
+            const updating =
+                inventoryActionLoading === `reorder-${item.product_id}`;
+
+            return (
+                <tr key={item.product_id}>
+                    <td>{item.product_name}</td>
+
+                    <td>{quantity.toLocaleString("en-IN")} kg</td>
+
+                    <td>{reorderLevel.toLocaleString("en-IN")} kg</td>
+
+                    <td>
+                        <span className={`inventory-status ${statusClass}`}>
+                            {status}
+                        </span>
+                    </td>
+
+                    <td>
+                        <div className="inventory-controls">
+                            <div className="inventory-control-group">
+                                <label htmlFor={`receive-${item.product_id}`}>
+                                    Receive stock (kg)
+                                </label>
+
+                                <div className="inventory-control-input">
+                                    <input
+                                        id={`receive-${item.product_id}`}
+                                        type="number"
+                                        min="0.01"
+                                        step="0.01"
+                                        placeholder="Quantity"
+                                        value={stockInputs[item.product_id] ?? ""}
+                                        onChange={(e) =>
+                                            setStockInputs((prev) => ({
+                                                ...prev,
+                                                [item.product_id]: e.target.value
+                                            }))
+                                        }
+                                    />
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleReceiveStock(item.product_id)}
+                                        disabled={receiving}
+                                    >
+                                        {receiving ? "Saving..." : "Receive"}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div className="inventory-control-group">
+                                <label htmlFor={`reorder-${item.product_id}`}>
+                                    Reorder level (kg)
+                                </label>
+
+                                <div className="inventory-control-input">
+                                    <input
+                                        id={`reorder-${item.product_id}`}
+                                        type="number"
+                                        min="0"
+                                        step="0.01"
+                                        value={
+                                            reorderInputs[item.product_id] ??
+                                            item.reorder_level
+                                        }
+                                        onChange={(e) =>
+                                            setReorderInputs((prev) => ({
+                                                ...prev,
+                                                [item.product_id]: e.target.value
+                                            }))
+                                        }
+                                    />
+
+                                    <button
+                                        type="button"
+                                        onClick={() => handleUpdateReorderLevel(item.product_id)}
+                                        disabled={updating}
+                                    >
+                                        {updating ? "Saving..." : "Update"}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        {inventoryActionError[item.product_id] && (
+                            <p className="admin-action-error" role="alert">
+                                {inventoryActionError[item.product_id]}
+                            </p>
+                        )}
+
+                        {inventoryActionSuccess[item.product_id] && (
+                            <p className="admin-action-success" role="status">
+                                {inventoryActionSuccess[item.product_id]}
+                            </p>
+                        )}
+                    </td>
+                </tr>
+            );
+        })}
+    </tbody>
+</table>
+            </div>
+        </>
+    )}
+</section>
                     <section className="admin-orders" id="orders">
                         <div className="admin-section-heading">
                             <div>

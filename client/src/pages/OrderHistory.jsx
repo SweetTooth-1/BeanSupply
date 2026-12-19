@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
 import "./OrderHistory.css";
 
-const CUSTOMER_ID = 1;
-
 function OrderHistory() {
+    const { user, loading: authLoading } = useAuth();
+
     const [orders, setOrders] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -14,39 +15,74 @@ function OrderHistory() {
     const [itemsLoading, setItemsLoading] = useState({});
     const [itemsError, setItemsError] = useState({});
 
+    // Fetch orders only after authentication has finished
     useEffect(() => {
-        const fetchOrders = async () => {
+        let cancelled = false;
+
+        async function fetchOrders() {
+            if (authLoading) return;
+
+            if (
+                !user ||
+                user.role !== "customer" ||
+                !user.customerId
+            ) {
+                setOrders([]);
+                setLoading(false);
+                return;
+            }
+
             try {
+                setLoading(true);
+                setError("");
+
                 const response = await fetch(
-                    `/api/orders/customer/${CUSTOMER_ID}`
+                    `/api/orders/customer/${user.customerId}`,
+                    { credentials: "include" }
                 );
 
+                const data = await response.json();
+
                 if (!response.ok) {
-                    throw new Error("Could not load your orders.");
+                    throw new Error(
+                        data.message || "Could not load your orders."
+                    );
                 }
 
-                const data = await response.json();
-                setOrders(data);
+                if (!cancelled) {
+                    setOrders(data);
+                }
+
             } catch (err) {
-                setError(err.message);
+                if (!cancelled) {
+                    setError(err.message);
+                }
+
             } finally {
-                setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
-        };
+        }
 
         fetchOrders();
-    }, []);
+
+        return () => {
+            cancelled = true;
+        };
+    }, [authLoading, user?.role, user?.customerId]);
 
     const totalOrders = orders.length;
 
-const pendingOrders = orders.filter(
-    (order) => order.status === "Pending"
-).length;
+    const pendingOrders = orders.filter(
+        order => order.status === "Pending"
+    ).length;
 
-const confirmedOrders = orders.filter(
-    (order) => order.status === "Confirmed"
-).length;
+    const confirmedOrders = orders.filter(
+        order => order.status === "Confirmed"
+    ).length;
 
+    // Expand or collapse order details
     const toggleOrderDetails = async (orderId) => {
         if (expandedOrderId === orderId) {
             setExpandedOrderId(null);
@@ -55,32 +91,45 @@ const confirmedOrders = orders.filter(
 
         setExpandedOrderId(orderId);
 
-        // Use cached items if this order was already opened.
         if (orderItems[orderId]) return;
 
-        setItemsLoading((prev) => ({ ...prev, [orderId]: true }));
-        setItemsError((prev) => ({ ...prev, [orderId]: "" }));
+        setItemsLoading(prev => ({
+            ...prev,
+            [orderId]: true
+        }));
+
+        setItemsError(prev => ({
+            ...prev,
+            [orderId]: ""
+        }));
 
         try {
-            const response = await fetch(`/api/order_items/${orderId}`);
-
-            if (!response.ok) {
-                throw new Error("Could not load order details.");
-            }
+            const response = await fetch(
+                `/api/order_items/${orderId}`,
+                { credentials: "include" }
+            );
 
             const data = await response.json();
 
-            setOrderItems((prev) => ({
+            if (!response.ok) {
+                throw new Error(
+                    data.message || "Could not load order details."
+                );
+            }
+
+            setOrderItems(prev => ({
                 ...prev,
                 [orderId]: data
             }));
+
         } catch (err) {
-            setItemsError((prev) => ({
+            setItemsError(prev => ({
                 ...prev,
                 [orderId]: err.message
             }));
+
         } finally {
-            setItemsLoading((prev) => ({
+            setItemsLoading(prev => ({
                 ...prev,
                 [orderId]: false
             }));
@@ -103,34 +152,51 @@ const confirmedOrders = orders.filter(
         });
     };
 
+    if (authLoading || loading) {
+        return (
+            <main className="order-history-page">
+                <p>Loading your orders...</p>
+            </main>
+        );
+    }
+
+    if (!user || user.role !== "customer") {
+        return (
+            <main className="order-history-page">
+                <h1>My Orders</h1>
+                <p>Please sign in with your customer account to view your orders.</p>
+                <Link to="/login">Sign in</Link>
+            </main>
+        );
+    }
+
     return (
         <main className="order-history-page">
             <h1>My Orders</h1>
             <p>Keep track of your coffee orders.</p>
-            {!loading && !error && (
-    <section className="order-overview" aria-label="Order overview">
-        <article className="overview-card">
-            <span>Total Orders</span>
-            <strong>{totalOrders}</strong>
-        </article>
 
-        <article className="overview-card">
-            <span>Pending</span>
-            <strong>{pendingOrders}</strong>
-        </article>
+            {!error && (
+                <section className="order-overview" aria-label="Order overview">
+                    <article className="overview-card">
+                        <span>Total Orders</span>
+                        <strong>{totalOrders}</strong>
+                    </article>
 
-        <article className="overview-card">
-            <span>Confirmed</span>
-            <strong>{confirmedOrders}</strong>
-        </article>
-    </section>
-)}
+                    <article className="overview-card">
+                        <span>Pending</span>
+                        <strong>{pendingOrders}</strong>
+                    </article>
 
-            {loading && <p>Loading your orders...</p>}
+                    <article className="overview-card">
+                        <span>Confirmed</span>
+                        <strong>{confirmedOrders}</strong>
+                    </article>
+                </section>
+            )}
 
-            {error && <p>{error}</p>}
+            {error && <p role="alert">{error}</p>}
 
-            {!loading && !error && orders.length === 0 && (
+            {!error && orders.length === 0 && (
                 <section>
                     <h2>No orders yet</h2>
                     <p>Your orders will appear here once you place one.</p>
@@ -138,9 +204,9 @@ const confirmedOrders = orders.filter(
                 </section>
             )}
 
-            {!loading && !error && orders.length > 0 && (
+            {!error && orders.length > 0 && (
                 <section className="order-list">
-                    {orders.map((order) => {
+                    {orders.map(order => {
                         const isExpanded = expandedOrderId === order.id;
 
                         return (
@@ -155,7 +221,9 @@ const confirmedOrders = orders.filter(
                                         {order.status}
                                     </span>
 
-                                    <strong>{formatPrice(order.total_amount)}</strong>
+                                    <strong>
+                                        {formatPrice(order.total_amount)}
+                                    </strong>
 
                                     <button
                                         className="order-details-button"
@@ -178,14 +246,14 @@ const confirmedOrders = orders.filter(
                                         )}
 
                                         {itemsError[order.id] && (
-                                            <p>{itemsError[order.id]}</p>
+                                            <p role="alert">{itemsError[order.id]}</p>
                                         )}
 
                                         {!itemsLoading[order.id] &&
                                             !itemsError[order.id] &&
                                             orderItems[order.id]?.length > 0 && (
                                                 <div className="order-item-list">
-                                                    {orderItems[order.id].map((item) => (
+                                                    {orderItems[order.id].map(item => (
                                                         <div
                                                             className="order-item-row"
                                                             key={`${item.order_id}-${item.product_name}`}
@@ -193,7 +261,9 @@ const confirmedOrders = orders.filter(
                                                             <div>
                                                                 <strong>{item.product_name}</strong>
                                                                 <p>
-                                                                    {Number(item.quantity).toLocaleString("en-IN")} × {formatPrice(item.unit_price)}
+                                                                    {Number(item.quantity).toLocaleString("en-IN")}
+                                                                    {" × "}
+                                                                    {formatPrice(item.unit_price)}
                                                                 </p>
                                                             </div>
 

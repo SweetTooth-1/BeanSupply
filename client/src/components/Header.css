@@ -1,7 +1,9 @@
 .site-header {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 20px;
     padding: 20px 6%;
     background-color: #f5eee3;
 }
@@ -10,11 +12,12 @@
     font-size: 26px;
     font-weight: 700;
     color: #3b2418;
+    text-decoration: none;
 }
-
 
 .navigation {
     display: flex;
+    align-items: center;
     gap: 32px;
 }
 
@@ -29,56 +32,102 @@
     color: #b87942;
 }
 
-.cart-button {
-    padding: 10px 20px;
-    border: none;
-    border-radius: 6px;
-    background-color: #3b2418;
-    color: #fff;
-    cursor: pointer;
-    font-size: 14px;
-    display: inline-block;
-    text-decoration: none;
-}
-
 .header-actions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
-.my-orders-button {
+.header-actions a,
+.header-actions button {
+    font-family: inherit;
+}
+
+.login-header-button,
+.register-header-button,
+.my-orders-button,
+.admin-header-button,
+.logout-button,
+.cart-button {
     display: inline-block;
-    padding: 10px 20px;
+    padding: 10px 16px;
     border: 1px solid #3b2418;
     border-radius: 6px;
-    background: transparent;
-    color: #3b2418;
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
+    cursor: pointer;
     transition: background-color 0.2s, color 0.2s;
 }
 
+.login-header-button,
+.my-orders-button {
+    background: transparent;
+    color: #3b2418;
+}
+
+.login-header-button:hover,
 .my-orders-button:hover {
     background-color: #3b2418;
     color: #fff;
 }
 
+.register-header-button,
+.admin-header-button,
+.cart-button {
+    background-color: #3b2418;
+    color: #fff;
+}
+
+.register-header-button:hover,
+.admin-header-button:hover,
 .cart-button:hover {
     background-color: #594334;
 }
 
+.logout-button {
+    background: transparent;
+    color: #7d4938;
+    border-color: #a77b68;
+}
+
+.logout-button:hover {
+    background-color: #7d4938;
+    color: #fff;
+}
+
+.account-label {
+    color: #594334;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.header-error {
+    position: absolute;
+    right: 6%;
+    bottom: -30px;
+    color: #b13e3e;
+    font-size: 12px;
+    z-index: 2;
+}
+
+.login-header-button:focus-visible,
+.register-header-button:focus-visible,
 .my-orders-button:focus-visible,
-.cart-button:focus-visible {
+.admin-header-button:focus-visible,
+.logout-button:focus-visible,
+.cart-button:focus-visible,
+.navigation a:focus-visible,
+.brand:focus-visible {
     outline: 2px solid #b87942;
     outline-offset: 3px;
 }
 
-@media (max-width: 650px) {
+@media (max-width: 850px) {
     .site-header {
         flex-wrap: wrap;
-        gap: 16px;
         padding: 16px 5%;
     }
 
@@ -88,18 +137,35 @@
 
     .header-actions {
         margin-left: auto;
-        gap: 8px;
-    }
-
-    .cart-button,
-    .my-orders-button {
-        padding: 9px 12px;
-        font-size: 13px;
     }
 
     .navigation {
         order: 3;
         width: 100%;
         gap: 22px;
+    }
+}
+
+@media (max-width: 520px) {
+    .site-header {
+        gap: 14px;
+    }
+
+    .header-actions {
+        gap: 7px;
+    }
+
+    .header-actions a,
+    .header-actions button {
+        padding: 9px 11px;
+        font-size: 12px;
+    }
+
+    .account-label {
+        display: none;
+    }
+
+    .navigation {
+        gap: 20px;
     }
 }

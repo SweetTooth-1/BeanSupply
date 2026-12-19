@@ -458,3 +458,180 @@
 .admin-orders-table {
     min-width: 900px;
 }
+/* Inventory management */
+
+.admin-inventory {
+    margin-bottom: 32px;
+    padding: 26px;
+    background: #ffffff;
+    border: 1px solid #e3eae2;
+    border-radius: 10px;
+}
+
+.inventory-summary-cards {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 14px;
+    margin-bottom: 26px;
+}
+
+.inventory-summary-cards article {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    background: #f4f7f2;
+    border-radius: 8px;
+}
+
+.inventory-summary-cards span {
+    color: #78877d;
+    font-size: 12px;
+}
+
+.inventory-summary-cards strong {
+    color: #203b32;
+    font-size: 24px;
+}
+
+.inventory-summary-cards article:nth-child(3) strong {
+    color: #a47b39;
+}
+
+.inventory-summary-cards article:nth-child(4) strong {
+    color: #a33e35;
+}
+
+.inventory-status {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.inventory-status.in-stock {
+    background: #e3f0e7;
+    color: #426e53;
+}
+
+.inventory-status.low-stock {
+    background: #fff2d8;
+    color: #94651b;
+}
+
+.inventory-status.out-of-stock {
+    background: #fbe7e5;
+    color: #a33e35;
+}
+
+.inventory-alert {
+    margin-bottom: 22px;
+    padding: 15px 18px;
+    border-left: 3px solid #b58b45;
+    border-radius: 5px;
+    background: #fff8e9;
+    color: #765a29;
+}
+
+.inventory-alert p {
+    margin: 6px 0 0;
+    font-size: 13px;
+}
+
+.inventory-error {
+    color: #a33e35;
+}
+
+.admin-inventory-table {
+    min-width: 620px;
+}
+
+/* Responsive inventory layout */
+
+@media (max-width: 850px) {
+    .inventory-summary-cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 650px) {
+    .admin-inventory {
+        padding: 18px 12px;
+    }
+
+    .inventory-summary-cards {
+        gap: 10px;
+    }
+
+    .inventory-summary-cards article {
+        padding: 14px;
+    }
+
+    .inventory-summary-cards strong {
+        font-size: 21px;
+    }
+}
+.admin-inventory-table {
+    min-width: 1000px;
+}
+
+.inventory-controls {
+    display: grid;
+    gap: 12px;
+    min-width: 300px;
+}
+
+.inventory-control-group {
+    display: grid;
+    gap: 6px;
+}
+
+.inventory-control-group label {
+    color: #718078;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.inventory-control-input {
+    display: flex;
+    gap: 7px;
+}
+
+.inventory-control-input input {
+    width: 110px;
+    min-width: 0;
+    padding: 8px 9px;
+    border: 1px solid #dce5dc;
+    border-radius: 5px;
+    outline: none;
+    font: inherit;
+    font-size: 12px;
+}
+
+.inventory-control-input input:focus {
+    border-color: #527a65;
+    box-shadow: 0 0 0 2px #e3f0e7;
+}
+
+.inventory-control-input button {
+    padding: 8px 12px;
+    border: 1px solid #365648;
+    border-radius: 5px;
+    background: #365648;
+    color: white;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.inventory-control-input button:hover:not(:disabled) {
+    background: #203b32;
+}
+
+.inventory-control-input button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
