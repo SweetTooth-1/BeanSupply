@@ -9,11 +9,25 @@ const inventoryRouter = require("./routes/inventory");
 const pricingRouter = require("./routes/pricing");
 const ordersRouter = require("./routes/orders");
 const orderItemsRouter = require("./routes/order_items");
-
+const helmet = require("helmet");
 const app = express();
 const PORT = 3000;
 const authRouter = require("./routes/auth");
 const isProduction = process.env.NODE_ENV === "production";
+app.disable("x-powered-by");
+
+app.use(
+    helmet({
+        contentSecurityPolicy: {
+            directives: {
+                "upgrade-insecure-requests": isProduction ? [] : null
+            }
+        },
+        strictTransportSecurity: isProduction
+            ? undefined
+            : false
+    })
+);
 
 if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
     throw new Error("SESSION_SECRET must be at least 32 characters long.");

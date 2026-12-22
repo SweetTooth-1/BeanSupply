@@ -165,7 +165,7 @@ router.post(
 
                 if (!priceRow) {
                     const error = new Error(
-                        `No negotiated price found for product ${productId}`
+                        `No wholesale price configured for product ${productId}`
                     );
 
                     error.statusCode = 409;

@@ -1,10 +1,17 @@
 const express = require("express");
 const pool = require("../db");
-const { requireAuth } = require("../middleware/requireAuth");
+const {
+    requireAuth,
+    requireRole
+} = require("../middleware/requireAuth");
 
 const router = express.Router();
 
-router.get("/:customerId", requireAuth, async (req, res) => {
+router.get(
+    "/:customerId",
+    requireAuth,
+    requireRole("admin", "customer"),
+    async (req, res) => {
     const customerId = Number(req.params.customerId);
     const user = req.session.user;
 

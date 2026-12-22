@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import "./Login.css";
+
 
 function Login() {
     const { login, loading, user } = useAuth();
@@ -79,6 +80,11 @@ function Login() {
                             required
                         />
                     </div>
+                    <div className="forgot-password-row">
+    <Link to="/forgot-password">
+        Forgot password?
+    </Link>
+</div>
 
                     {error && (
                         <p className="login-error" role="alert">

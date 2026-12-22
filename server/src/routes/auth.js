@@ -7,7 +7,10 @@ const pool = require("../db");
 const { hashPassword, verifyPassword } = require("../utils/password");
 const { requireAuth, requireRole } = require("../middleware/requireAuth");
 const { requireCsrf } = require("../middleware/csrf");
-const { sendVerificationEmail } = require("../utils/email");
+const {
+    sendVerificationEmail,
+    sendPasswordResetEmail
+} = require("../utils/email");
 
 const router = express.Router();
 
@@ -31,6 +34,13 @@ const registrationLimiter = rateLimit({
 const verificationLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false
+});
+
+const passwordResetLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
     standardHeaders: true,
     legacyHeaders: false
 });
@@ -89,10 +99,71 @@ router.get("/csrf", (req, res) => {
 });
 
 // Get current user
-router.get("/me", (req, res) => {
-    res.json({
-        user: req.session?.user || null
-    });
+router.get("/me", async (req, res) => {
+    const sessionUser = req.session?.user;
+
+    if (!sessionUser) {
+        return res.json({ user: null });
+    }
+
+    try {
+        const result = await pool.query(
+            `SELECT
+                id,
+                email,
+                role,
+                customer_id,
+                status,
+                must_change_password
+             FROM users
+             WHERE id = $1`,
+            [sessionUser.id]
+        );
+
+        const currentUser = result.rows[0];
+
+        const sessionIsValid =
+            currentUser &&
+            currentUser.status === "active" &&
+            currentUser.must_change_password === false &&
+            currentUser.role === sessionUser.role &&
+            Number(currentUser.customer_id ?? 0) ===
+                Number(sessionUser.customerId ?? 0);
+
+        if (!sessionIsValid) {
+            return req.session.destroy((error) => {
+                if (error) {
+                    return res.status(500).json({
+                        message: "Could not invalidate your session."
+                    });
+                }
+
+                res.clearCookie("beansupply.sid", {
+                    httpOnly: true,
+                    sameSite: "lax",
+                    secure: process.env.NODE_ENV === "production"
+                });
+
+                return res.json({ user: null });
+            });
+        }
+
+        res.json({
+            user: {
+                id: currentUser.id,
+                email: currentUser.email,
+                role: currentUser.role,
+                customerId: currentUser.customer_id
+            }
+        });
+
+    } catch (error) {
+        console.error("Session verification error:", error);
+
+        res.status(500).json({
+            message: "Could not verify your session."
+        });
+    }
 });
 
 // CUSTOMER REGISTRATION
@@ -467,6 +538,245 @@ router.post(
     }
 );
 
+// REQUEST PASSWORD RESET
+router.post(
+    "/forgot-password",
+    passwordResetLimiter,
+    requireCsrf,
+    async (req, res) => {
+        const { email } = req.body;
+
+        if (!validEmail(email)) {
+            return res.status(400).json({
+                message: "Please provide a valid email address."
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        // Same response whether an account exists or not.
+        const genericMessage =
+            "If an eligible account exists, password reset instructions will be sent.";
+
+        let client;
+        let resetToken;
+        let tokenId;
+
+        try {
+            client = await pool.connect();
+
+            await client.query("BEGIN");
+
+            const userResult = await client.query(
+                `SELECT id, email
+                 FROM users
+                 WHERE LOWER(email) = $1
+                   AND role IN ('customer', 'admin')
+                   AND status = 'active'
+                   AND password_hash IS NOT NULL
+                   AND must_change_password = FALSE
+                 FOR UPDATE`,
+                [normalizedEmail]
+            );
+
+            if (userResult.rows.length === 0) {
+                await client.query("COMMIT");
+
+                return res.json({
+                    message: genericMessage
+                });
+            }
+
+            const userId = userResult.rows[0].id;
+            const userEmail = userResult.rows[0].email;
+
+            // Invalidate previous unused reset links.
+            await client.query(
+                `UPDATE password_reset_tokens
+                 SET revoked_at = CURRENT_TIMESTAMP
+                 WHERE user_id = $1
+                   AND used_at IS NULL
+                   AND revoked_at IS NULL`,
+                [userId]
+            );
+
+            const { token, tokenHash } = createToken();
+
+            resetToken = token;
+
+            const expiresAt = new Date(
+                Date.now() + 30 * 60 * 1000
+            );
+
+            const insertedToken = await client.query(
+                `INSERT INTO password_reset_tokens
+                 (user_id, token_hash, expires_at)
+                 VALUES ($1, $2, $3)
+                 RETURNING id`,
+                [userId, tokenHash, expiresAt]
+            );
+
+            tokenId = insertedToken.rows[0].id;
+
+            await client.query("COMMIT");
+
+            // Send only after the token is saved.
+            try {
+                await sendPasswordResetEmail({
+                    to: userEmail,
+                    token: resetToken
+                });
+
+            } catch (emailError) {
+                console.error(
+                    "Password reset email failed:",
+                    emailError.message
+                );
+
+                // A failed delivery must not leave a usable reset token.
+                await pool.query(
+                    `UPDATE password_reset_tokens
+                     SET revoked_at = CURRENT_TIMESTAMP
+                     WHERE id = $1
+                       AND used_at IS NULL`,
+                    [tokenId]
+                ).catch(cleanupError => {
+                    console.error(
+                        "Reset token cleanup failed:",
+                        cleanupError.message
+                    );
+                });
+            }
+
+            return res.json({
+                message: genericMessage
+            });
+
+        } catch (error) {
+            if (client) {
+                await client.query("ROLLBACK").catch(() => {});
+            }
+
+            console.error("Forgot password error:", error.message);
+
+            return res.status(500).json({
+                message: "Could not process your request."
+            });
+
+        } finally {
+            client?.release();
+        }
+    }
+);
+
+// RESET PASSWORD
+router.post(
+    "/reset-password",
+    passwordResetLimiter,
+    requireCsrf,
+    async (req, res) => {
+        const { token, password } = req.body;
+
+        if (
+            typeof token !== "string" ||
+            !/^[a-f0-9]{64}$/i.test(token) ||
+            !validPassword(password)
+        ) {
+            return res.status(400).json({
+                message: "Invalid or expired reset link, or invalid password. Passwords must be 12–128 characters."
+            });
+        }
+
+        const client = await pool.connect();
+
+        try {
+            await client.query("BEGIN");
+
+            // Lock the reset token and associated user.
+            const result = await client.query(
+                `SELECT
+                    t.id AS token_id,
+                    t.user_id
+                 FROM password_reset_tokens t
+                 JOIN users u ON u.id = t.user_id
+                 WHERE t.token_hash = $1
+                   AND t.used_at IS NULL
+                   AND t.revoked_at IS NULL
+                   AND t.expires_at > NOW()
+                   AND u.status = 'active'
+                   AND u.role IN ('customer', 'admin')
+                 FOR UPDATE OF t, u`,
+                [hashToken(token)]
+            );
+
+            if (result.rows.length === 0) {
+                await client.query("ROLLBACK");
+
+                return res.status(400).json({
+                    message: "Invalid or expired password reset link."
+                });
+            }
+
+            const { token_id, user_id } = result.rows[0];
+
+            const passwordHash = await hashPassword(password);
+
+            // Save new password.
+            await client.query(
+                `UPDATE users
+                 SET password_hash = $1,
+                     must_change_password = FALSE,
+                     updated_at = CURRENT_TIMESTAMP
+                 WHERE id = $2`,
+                [passwordHash, user_id]
+            );
+
+            // Consume the reset token.
+            await client.query(
+                `UPDATE password_reset_tokens
+                 SET used_at = CURRENT_TIMESTAMP
+                 WHERE id = $1`,
+                [token_id]
+            );
+
+            // Revoke all other outstanding reset tokens.
+            await client.query(
+                `UPDATE password_reset_tokens
+                 SET revoked_at = CURRENT_TIMESTAMP
+                 WHERE user_id = $1
+                   AND id <> $2
+                   AND used_at IS NULL
+                   AND revoked_at IS NULL`,
+                [user_id, token_id]
+            );
+
+            // Invalidate all existing login sessions.
+            await client.query(
+                `DELETE FROM user_sessions
+                 WHERE sess -> 'user' ->> 'id' = $1`,
+                [String(user_id)]
+            );
+
+            await client.query("COMMIT");
+
+            res.json({
+                message: "Password reset successfully. Please sign in with your new password."
+            });
+
+        } catch (error) {
+            await client.query("ROLLBACK").catch(() => {});
+
+            console.error("Password reset error:", error.message);
+
+            res.status(500).json({
+                message: "Password could not be reset."
+            });
+
+        } finally {
+            client.release();
+        }
+    }
+);
 // ADMIN CREATES SETUP INVITATION FOR EXISTING CUSTOMER
 router.post(
     "/customers/:userId/setup-invitation",

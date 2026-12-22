@@ -106,3 +106,20 @@
     text-align: center;
     color: #526b55;
 }
+.forgot-password-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: -10px;
+    margin-bottom: 20px;
+}
+
+.forgot-password-row a {
+    color: #426747;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.forgot-password-row a:hover {
+    text-decoration: underline;
+}
